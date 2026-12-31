@@ -14,19 +14,22 @@ Files and settings stay in each visitor's own browser.
 
 Install [Node.js](https://nodejs.org), then double-click `Start Noctis.bat`, or run `node server.js` and open http://localhost:4180/.
 
-## Put it on Oracle Cloud (Ubuntu)
+## Put it on a server
 
-**1. Open the ports.** In the Oracle console, open your instance, click its subnet, then its security list. Add two ingress rules:
+Works on Ubuntu 22.04 and 24.04, on AWS, Oracle Cloud or anywhere else. Two ports have to be open to everyone (`0.0.0.0/0`): TCP `80` and TCP `443`.
 
-| Source | Protocol | Destination port |
-| --- | --- | --- |
-| `0.0.0.0/0` | TCP | `80` |
-| `0.0.0.0/0` | TCP | `443` |
-
-**2. Run this on the server:**
+**A new AWS instance, hands off.** Launch an instance with Ubuntu, tick *Allow HTTP* and *Allow HTTPS*, open *Advanced details*, and paste this into *User data*. Noctis is online a few minutes after the instance starts, at `https://` and its public IP.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dS6667STORM/noctis-os/main/deploy/oracle-setup.sh -o noctis-setup.sh && bash noctis-setup.sh
+#!/bin/bash
+curl -fsSL https://raw.githubusercontent.com/dS6667STORM/noctis-os/main/deploy/ubuntu-setup.sh -o /root/noctis-setup.sh
+bash /root/noctis-setup.sh > /var/log/noctis-setup.log 2>&1
+```
+
+**A server you already have.** Open the ports (AWS: the instance's *Security* tab, its security group, *Edit inbound rules*. Oracle: the instance's subnet, its security list, *Add ingress rules*), then run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dS6667STORM/noctis-os/main/deploy/ubuntu-setup.sh -o noctis-setup.sh && bash noctis-setup.sh
 ```
 
 It installs [Caddy](https://caddyserver.com), opens Ubuntu's own firewall, downloads Noctis to `/opt/noctis-os`, gets a free HTTPS certificate, and prints the address. HTTPS is not optional: browsers refuse to run the proxy without it.
@@ -35,7 +38,9 @@ It installs [Caddy](https://caddyserver.com), opens Ubuntu's own firewall, downl
 
 **Update later** with `noctis-update` on the server.
 
-**Not working?** `sudo journalctl -u caddy -n 40 --no-pager` shows why. It is nearly always step 1.
+**New IP?** Stopping and starting an AWS instance changes its public IP. Run the setup again and it moves to the new one. A plain reboot keeps the IP.
+
+**Not working?** `sudo journalctl -u caddy -n 40 --no-pager` shows why. It is nearly always the ports.
 
 ## What's where
 

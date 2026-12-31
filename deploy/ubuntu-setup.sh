@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Puts Noctis OS online on an Ubuntu server. Written for Oracle Cloud (x86 or ARM), fine on any Ubuntu.
+# Puts Noctis OS online on an Ubuntu server: AWS, Oracle Cloud or any other, x86 or ARM.
 #
-#   bash oracle-setup.sh               -> https://<this server's IP>/
-#   bash oracle-setup.sh example.com   -> https://example.com/   (point the domain at the server first)
+#   bash ubuntu-setup.sh               -> https://<this server's IP>/
+#   bash ubuntu-setup.sh example.com   -> https://example.com/   (point the domain at the server first)
 #
-# Safe to run again. First open ports 80 and 443 in the Oracle console; README.md shows where.
+# Safe to run again, and safe as AWS "user data", where it runs by itself on the first boot.
+# Ports 80 and 443 must be open in the cloud's own firewall; README.md shows where.
 set -euo pipefail
 
 REPO="${NOCTIS_REPO:-https://github.com/dS6667STORM/noctis-os.git}"
@@ -16,6 +17,7 @@ say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
 stop() { printf '\n\033[1;31mStopped:\033[0m %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || exec sudo NOCTIS_REPO="$REPO" bash "$0" "$@"
+export HOME="${HOME:-/root}"                         # not set when a cloud runs this at first boot
 command -v apt-get >/dev/null || stop "this needs Ubuntu or Debian."
 
 # ---------- Address ----------
@@ -26,7 +28,7 @@ if [ -z "$HOST" ]; then
 fi
 IS_IP=no
 if [[ "$HOST" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then IS_IP=yes
-elif ! [[ "$HOST" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]]; then stop "could not work out the server's address. Run: bash oracle-setup.sh YOUR.SERVER.IP"
+elif ! [[ "$HOST" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]]; then stop "could not work out the server's address. Run: bash ubuntu-setup.sh YOUR.SERVER.IP"
 fi
 say "Setting up Noctis OS at https://$HOST/"
 
@@ -55,6 +57,7 @@ fi
 
 # ---------- Firewall ----------
 # Oracle's Ubuntu blocks everything except SSH with iptables rules that end in REJECT, so these go in above it.
+# On AWS there is nothing to block them and they do no harm.
 # ufw is left alone on purpose: on Oracle it can cut the server off from its own disk.
 say "Opening ports 80 and 443"
 for rule in "tcp 80" "tcp 443" "udp 443"; do
@@ -78,7 +81,7 @@ chmod -R a+rX "$DIR"
 
 # ---------- Web server ----------
 {
-  echo "$MARK. Run oracle-setup.sh again to change the address."
+  echo "$MARK. Run ubuntu-setup.sh again to change the address."
   if [ "$IS_IP" = yes ]; then
     # Browsers don't name the site when it is only an IP, and IP certificates last six days. Caddy renews them itself.
     printf '{\n\tdefault_sni %s\n}\n' "$HOST"
@@ -118,8 +121,9 @@ done
 cat >&2 <<HELP
 
 Noctis is installed, but there is no HTTPS certificate yet. That almost always means the outside world
-can't reach ports 80 and 443. In the Oracle console, open your instance, then its subnet, then its
-security list, and add two ingress rules: source 0.0.0.0/0, TCP, destination port 80, and the same for 443.
+can't reach ports 80 and 443. Allow both, TCP from 0.0.0.0/0, in the cloud's own firewall:
+  AWS     the instance's Security tab, its security group, Edit inbound rules
+  Oracle  the instance's subnet, its security list, Add ingress rules
 Caddy keeps trying by itself; give it a few minutes, then open https://$HOST/
 
 If it still fails, this shows why:  sudo journalctl -u caddy -n 40 --no-pager
