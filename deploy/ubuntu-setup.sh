@@ -63,6 +63,7 @@ fi
 # ufw is left alone on purpose: on Oracle it can cut the server off from its own disk.
 say "Opening ports 80 and 443"
 for rule in "tcp 80" "tcp 443" "udp 443"; do
+  command -v iptables >/dev/null || break                # no iptables, nothing to open
   read -r proto port <<<"$rule"
   iptables -C INPUT -p "$proto" --dport "$port" -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p "$proto" --dport "$port" -j ACCEPT
 done
