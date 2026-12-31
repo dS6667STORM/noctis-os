@@ -688,7 +688,7 @@
     root.dataset.corners = store.get('noctis_corners') || 'rounded';
     root.dataset.density = store.get('noctis_density') || 'comfortable';
     root.dataset.motion = store.get('noctis_motion') || 'full';
-    var blur = Number(store.get('noctis_blur'));
+    var saved = store.get('noctis_blur'), blur = saved === null || saved === '' ? 16 : Number(saved);   // Number(null) is 0, not "unset"
     if (!Number.isFinite(blur)) blur = 16;
     root.style.setProperty('--user-blur', Math.max(0, Math.min(30, blur)) + 'px');
   }

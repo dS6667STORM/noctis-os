@@ -1,0 +1,20 @@
+# How Noctis is served. /etc/caddy/Caddyfile imports this, so changes here arrive with noctis-update.
+(noctis) {
+	root * /opt/noctis-os/site
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), display-capture=(), geolocation=(), payment=(), usb=(), serial=(), autoplay=(self), fullscreen=(self), clipboard-read=(self), clipboard-write=(self)"
+		Service-Worker-Allowed /
+		-Server
+	}
+	# Big files are kept for a day. The page and the proxy's workers are always checked, so updates show at once.
+	@kept path /assets/* /icons/* /baremux/* /libcurl/* /vm/* /Scramjet/*
+	header @kept Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
+	@fresh path / /index.html /sw.js /gh-sw.js /sj-sw.js /scramjet-sw.js /noctis-sw.js /Scramjet/sw.js /Scramjet/scramjet-sw.js
+	header @fresh Cache-Control "no-cache"
+	file_server {
+		hide _headers Staticfile .*
+	}
+}

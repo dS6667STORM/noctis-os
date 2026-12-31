@@ -168,7 +168,7 @@ input::placeholder{color:var(--soft);opacity:1}
 .set{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;padding:16px 0;border-top:1px solid var(--line)}
 .set>span{flex:1 1 240px}
 .set small{display:block;color:var(--soft);font-size:13px;margin-top:2px}
-select{height:44px;padding:0 12px;border-radius:var(--r);border:0;background:var(--raise);flex:0 1 220px}
+select{appearance:none;height:44px;padding:0 38px 0 14px;border-radius:var(--r);border:0;background:var(--raise) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2394a2b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.500 4.500 3.500 3.500 3.500-3.500'/%3E%3C/svg%3E") right 14px center/12px no-repeat;flex:0 1 220px}
 .set input{appearance:none;width:52px;height:30px;border-radius:30px;background:var(--raise);flex:none;position:relative;cursor:pointer}
 .set input::before{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--soft);transition:transform .14s}
 .set input:checked{background:var(--moon)}
@@ -257,6 +257,7 @@ select{height:44px;padding:0 12px;border-radius:var(--r);border:0;background:var
 [data-density=compact] .sheet h1+p{margin-bottom:18px}
 [data-motion=reduced] *,[data-motion=reduced] *::before,[data-motion=reduced] *::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 #bar,.panel,.sheet{backdrop-filter:blur(var(--user-blur,16px))}
+.set :is(input[type=color],input[type=range])::before{content:none}
 .set input[type=color]{appearance:auto;width:48px;height:34px;padding:3px;border-radius:9px;border:1px solid var(--line);background:var(--panel)}
 .set input[type=range].set-range{appearance:auto;width:min(220px,45vw);height:28px;background:transparent;accent-color:var(--moon)}
 .appearance-settings{margin-top:24px}
