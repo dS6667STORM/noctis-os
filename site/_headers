@@ -1,0 +1,48 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Strict-Transport-Security: max-age=15552000
+  Permissions-Policy: camera=(), microphone=(), display-capture=(), geolocation=(), payment=(), usb=(), serial=(), autoplay=(self), fullscreen=(self), clipboard-read=(self), clipboard-write=(self)
+
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+/gh-sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+/sj-sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+/scramjet-sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+  Cache-Control: no-cache, no-store, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+/Scramjet/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+/Scramjet/scramjet-sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+/Scramjet/*
+  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=86400
+
+/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/icons/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/baremux/*
+  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=86400
+/noctis-sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/vm/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

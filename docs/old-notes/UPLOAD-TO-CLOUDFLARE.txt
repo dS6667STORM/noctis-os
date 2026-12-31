@@ -1,0 +1,11 @@
+ZC — CLOUDFLARE PAGES DIRECT UPLOAD
+
+IMPORTANT: Do not upload this ZIP file directly to the Static Assets / Direct Upload screen.
+
+1. Extract this ZIP on your computer.
+2. In Cloudflare Pages, choose Direct Upload / Upload assets.
+3. Select the extracted ZC-Cloudflare-Upload folder (or select all files INSIDE it).
+4. The selected folder must contain index.html at its top level. Do not select a parent folder that contains this folder.
+5. No build command is required.
+
+This package has a root-level index.html and 69 total site files.
