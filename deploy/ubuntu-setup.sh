@@ -4,6 +4,8 @@
 #   bash ubuntu-setup.sh               -> https://<this server's IP>/
 #   bash ubuntu-setup.sh example.com   -> https://example.com/   (point the domain at the server first)
 #
+# Any other name you point at the server later gets HTTPS by itself, the first time someone opens it.
+#
 # Safe to run again, and safe as AWS "user data", where it runs by itself on the first boot.
 # Ports 80 and 443 must be open in the cloud's own firewall; README.md shows where.
 set -euo pipefail
@@ -23,13 +25,12 @@ command -v apt-get >/dev/null || stop "this needs Ubuntu or Debian."
 # ---------- Address ----------
 HOST="${1:-}"
 HOST="${HOST#http://}"; HOST="${HOST#https://}"; HOST="${HOST%%/*}"
-if [ -z "$HOST" ]; then
-  HOST="$(curl -4fsS -m 10 https://api.ipify.org || curl -4fsS -m 10 https://ifconfig.me/ip || true)"
-fi
-IS_IP=no
-if [[ "$HOST" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then IS_IP=yes
-elif ! [[ "$HOST" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]]; then stop "could not work out the server's address. Run: bash ubuntu-setup.sh YOUR.SERVER.IP"
-fi
+is_ip() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
+if is_ip "$HOST"; then IP="$HOST"
+else IP="$(curl -4fsS -m 10 https://api.ipify.org || curl -4fsS -m 10 https://ifconfig.me/ip || true)"; fi
+is_ip "$IP" || stop "could not work out the server's address. Run: bash ubuntu-setup.sh YOUR.SERVER.IP"
+[ -n "$HOST" ] || HOST="$IP"
+is_ip "$HOST" || [[ "$HOST" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || stop "$HOST is not a domain name."
 say "Setting up Noctis OS at https://$HOST/"
 
 # ---------- Is something already here? ----------
@@ -82,19 +83,47 @@ fi
 
 chmod -R a+rX "$DIR"
 
+# ---------- Automatic links ----------
+# Any name that points here gets its own certificate on its first visit. links.pl decides which names may.
+cat > /etc/systemd/system/noctis-links.service <<UNIT
+[Unit]
+Description=Noctis links: decides which names get an HTTPS certificate
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment=NOCTIS_IP=$IP "RES_OPTIONS=timeout:2 attempts:2"
+ExecStart=/usr/bin/perl $DIR/deploy/links.pl
+StateDirectory=noctis-links
+DynamicUser=yes
+ProtectHome=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable -q noctis-links
+systemctl restart noctis-links
+
 # ---------- Web server ----------
 {
   echo "$MARK. Run ubuntu-setup.sh again to change the address."
-  if [ "$IS_IP" = yes ]; then
-    # Browsers don't name the site when it is only an IP, and IP certificates last six days. Caddy renews them itself.
-    printf '{\n\tdefault_sni %s\n}\n' "$HOST"
-  fi
+  printf '{\n'
+  # Browsers don't name the site when it is only an IP, and IP certificates last six days. Caddy renews them itself.
+  if is_ip "$HOST"; then printf '\tdefault_sni %s\n' "$HOST"; fi
+  printf '\ton_demand_tls {\n\t\task http://127.0.0.1:9180/\n\t}\n}\n'
   printf 'import %s/deploy/site.caddy\n\n%s {\n' "$DIR" "$HOST"
-  if [ "$IS_IP" = yes ]; then printf '\ttls {\n\t\tissuer acme {\n\t\t\tprofile shortlived\n\t\t}\n\t}\n'; fi
-  printf '\timport noctis\n}\n'
+  if is_ip "$HOST"; then printf '\ttls {\n\t\tissuer acme {\n\t\t\tprofile shortlived\n\t\t}\n\t}\n'; fi
+  printf '\timport noctis\n}\n\n'
+  printf '# Every other name that points here\nhttps:// {\n\ttls {\n\t\ton_demand\n\t}\n\timport noctis\n}\nhttp:// {\n\tredir https://{host}{uri} 308\n}\n'
 } > "$CONF.new"
 caddy validate --adapter caddyfile --config "$CONF.new" >/dev/null 2>&1 || { caddy validate --adapter caddyfile --config "$CONF.new" || true; stop "Caddy did not accept the settings above."; }
 mv "$CONF.new" "$CONF"
+echo "$HOST" > /etc/noctis-os.host
 systemctl enable -q caddy
 systemctl restart caddy
 
@@ -104,8 +133,12 @@ cat > /usr/local/bin/noctis-update <<'UPDATE'
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || exec sudo "$0"
 cd /opt/noctis-os
+before="$(cat deploy/ubuntu-setup.sh deploy/links.pl 2>/dev/null | cksum)"
 git fetch -q --depth 1 origin main
 git reset -q --hard origin/main
+if [ "$before" != "$(cat deploy/ubuntu-setup.sh deploy/links.pl | cksum)" ]; then
+  bash deploy/ubuntu-setup.sh "$(cat /etc/noctis-os.host)"      # the server setup itself changed
+fi
 systemctl reload caddy
 echo "Noctis OS is now at: $(git log -1 --format='%h %s')"
 UPDATE
@@ -116,7 +149,7 @@ say "Getting the HTTPS certificate (up to a minute)"
 for _ in $(seq 1 30); do
   if curl -fsS -m 5 -o /dev/null --connect-to "$HOST:443:127.0.0.1:443" "https://$HOST/" 2>/dev/null; then
     say "Done. Noctis OS is at https://$HOST/"
-    echo "To update it later, run: noctis-update"
+    echo "Point any other name at $IP and it gets HTTPS by itself. To update later, run: noctis-update"
     exit 0
   fi
   sleep 2
