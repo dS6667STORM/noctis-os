@@ -44,14 +44,16 @@ $OTHER"
 # ---------- Programs ----------
 say "Installing Caddy and git"
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
-APT=(apt-get -y -q -o DPkg::Lock::Timeout=300)      # a new server may still be running its own updates
-"${APT[@]}" update
+# A new server may still be running its own updates, so wait for them instead of giving up.
+APT=(apt-get -y -q -o DPkg::Lock::Timeout=300)
+refresh() { local n; for n in 1 2 3 4 5 6 7 8 9 10; do "${APT[@]}" update && return 0; sleep 10; done; stop "could not refresh Ubuntu's package list."; }
+refresh
 "${APT[@]}" install ca-certificates curl git gnupg
 if ! command -v caddy >/dev/null; then
   curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
   curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt > /etc/apt/sources.list.d/caddy-stable.list
   chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
-  "${APT[@]}" update
+  refresh
   "${APT[@]}" install caddy
 fi
 
