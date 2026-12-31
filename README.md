@@ -36,6 +36,18 @@ It installs [Caddy](https://caddyserver.com), opens Ubuntu's own firewall, downl
 
 **Using a domain?** Point it at the server's IP first, then run `bash noctis-setup.sh example.com`.
 
+## More links to the same Noctis
+
+Point any domain or subdomain at the server's IP (a DNS `A` record) and open it with `https://`. The first visit takes a few seconds while the server gets a certificate for that name; after that it is instant. There is nothing to run or restart.
+
+- **No domain?** `anything.1-2-3-4.sslip.io` already points at `1.2.3.4`, for free. Put your own IP in it, with dashes.
+- **Own a domain?** One wildcard record, `*` pointing at the IP, makes every `name.yourdomain.com` work.
+- **On Cloudflare,** set the record to *DNS only* (grey cloud).
+
+Names that don't point at the server are refused, and at most 40 new names a day are accepted. `sudo journalctl -u noctis-links -n 40` shows each decision and why.
+
+## Updating
+
 **Update later** with `noctis-update` on the server.
 
 **New IP?** Stopping and starting an AWS instance changes its public IP. Run the setup again and it moves to the new one. A plain reboot keeps the IP.
