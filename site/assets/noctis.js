@@ -93,6 +93,8 @@
   var INTERNAL = {
     'app:home': { title: 'Home', icon: 'home', build: buildHome },
     'app:desktop': { title: 'Noctis OS', icon: 'desk' },          // opens over Noctis instead of in a tab, see visit()
+    'app:games': { title: 'Noctis Games', icon: 'cards', desk: 'games' },                       // these two are Noctis OS apps
+    'app:wallpaper-engine': { title: 'Wallpaper Engine', icon: 'image', desk: 'wallpaper-engine' },
     'app:settings': { title: 'Settings', icon: 'gear', build: buildSettings },
     'app:wallpapers': { title: 'Wallpapers', icon: 'image', build: buildWallpapers },
     'app:machines': { title: 'Machines', icon: 'vm', build: function (t) { return NoctisVM.library(function (id) { go('app:vm/' + id, t); }, desktopCard()); } },
@@ -336,6 +338,7 @@
     var t = active();
     if (!t) return;
     if (document.activeElement !== omnibox) omnibox.value = INTERNAL[t.url] ? '' : t.url;
+    root.classList.toggle('on-home', shown.length === 1 && t.url === 'app:home');   // the home picture fills the whole window
     $('#btn-back').disabled = t.at <= 0;
     $('#btn-fwd').disabled = t.at >= t.hist.length - 1;
     $('#btn-home').classList.toggle('on', t.url === 'app:home');
@@ -398,6 +401,7 @@
     var url = normalize(raw);
     if (!t || !url) return;
     if (url === 'app:desktop') return openDesktop();
+    if (INTERNAL[url] && INTERNAL[url].desk) return openDesktop(INTERNAL[url].desk);
     if (isExternal(url)) return openExternal(url);
     if (!fromHistory || t.at < 0) {
       if (t.hist[t.at] !== url) { t.hist.length = t.at + 1; t.hist.push(url); t.at++; }
@@ -819,7 +823,7 @@
   // ---------- Desktop ----------
   // Noctis OS, the desktop, lives in assets/desktop/ and loads the first time it is opened.
   // It covers Noctis rather than sitting in a tab, so its windows stay open when you come back here.
-  var DESK = '?v=7', deskJob = null;
+  var DESK = '?v=8', deskJob = null;
   function loadDesktop() {
     return deskJob || (deskJob = new Promise(function (ok, fail) {
       function bad() { deskJob = null; fail(new Error('The desktop files are missing')); }
@@ -834,10 +838,10 @@
       });
     }));
   }
-  function openDesktop() {
+  function openDesktop(app) {
     closeMenu();
     if (launcher.open) launcher.close();
-    return loadDesktop().then(function () { NoctisDesk.show(deskHost); }, function (e) { toast(e.message); return new Promise(function () {}); });
+    return loadDesktop().then(function () { var up = NoctisDesk.show(deskHost); if (typeof app === 'string') up.then(function () { NoctisDesk.launch(app); }); }, function (e) { toast(e.message); return new Promise(function () {}); });
   }
   // Everything the desktop needs from Noctis.
   var deskHost = {
@@ -853,7 +857,7 @@
   };
   function desktopCard() {
     return el('button', { class: 'vm-card desk-card', onclick: openDesktop },
-      el('span', { class: 'crt', 'aria-hidden': 'true', html: '<i></i><b></b>' }),
+      el('span', { class: 'crt', 'aria-hidden': 'true', html: '' }),
       el('span', { class: 'vm-name' }, el('strong', { text: 'Noctis OS' }), el('small', { text: 'Web desktop' })),
       el('span', { class: 'vm-note', text: 'A full desktop with apps, games, files and live wallpapers.' }), el('em', { text: 'Included' }));
   }
@@ -947,7 +951,7 @@
   var tip = $('#tip'), rail = $('#rail');
   function showTip(e) {
     var b = e.target.closest('[data-tip]');
-    if (!b || innerWidth <= 760) return tip.classList.remove('on');
+    if (!b || innerWidth <= 760 || b.querySelector('svg + span')) return tip.classList.remove('on');   // labelled buttons need no tip
     var r = b.getBoundingClientRect();
     tip.textContent = b.dataset.tip;
     tip.style.transform = 'translate(' + (r.right + 8) + 'px,' + (r.top + r.height / 2 - 16) + 'px)';
@@ -1136,23 +1140,17 @@
   }
   function showChooser() {
     if (chooser) return;
-    function apps() {
-      var row = el('span', { class: 'pick-apps' });
-      ['YouTube', 'Discord', 'Spotify', 'Twitch', 'TikTok'].forEach(function (n) { row.append(appTile(APPS.find(function (x) { return x.n === n; }))); });
-      return row;
-    }
-    function card(kind, name, note, number, run) {
-      return el('button', { class: 'pick-card ' + kind, onclick: run },
-        el('span', { class: 'pick-view', 'aria-hidden': 'true' },
-          el('span', { class: 'pick-bar', html: '<i></i><i></i><i></i><b></b>' }),
-          el('span', { class: 'pick-win' }, el('span', { class: 'pick-logo', text: 'noctis' }), el('span', { class: 'pick-line' }), kind === 'os' && el('span', { class: 'pick-line' }), apps())),
-        el('span', { class: 'pick-foot' }, el('span', {}, el('strong', { text: name }), el('span', { class: 'pick-note', text: note })), el('span', { class: 'pick-num', 'aria-hidden': 'true', text: number })));
+    function card(name, note, shot, run) {
+      return el('button', { class: 'pick-card', onclick: run },
+        el('img', { src: 'assets/' + shot + '.webp', alt: '', width: 960, height: 573 }),
+        el('span', { class: 'pick-foot' }, el('strong', { text: name }), el('span', { text: note })));
     }
     chooser = el('section', { class: 'pick', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pick-title' },
-      el('div', { class: 'pick-in' }, el('h1', { id: 'pick-title', class: 'pick-logo', text: 'noctis' }), el('p', { class: 'pick-sub', text: 'Choose your experience' }),
+      el('div', { class: 'scene', 'aria-hidden': 'true', html: '<img src="' + scenePic('midnight') + '" alt=""/>' + moonSvg(moonPhase(Date.now())) + '<i class="meteor"></i>' }),
+      el('div', { class: 'pick-in' }, el('h1', { id: 'pick-title', class: 'pick-logo', text: 'noctis' }), el('p', { class: 'pick-sub', text: 'A desktop and a browser that live in one tab.' }),
         el('div', { class: 'pick-cards' },
-          card('os', 'Noctis OS', 'A refined desktop environment with Noctis apps, games and live wallpapers.', '01', function () { openDesktop().then(closeChooser); }),
-          card('web', 'Original Noctis', 'Launch the original Noctis proxy — browse the web without entering the desktop.', '02', closeChooser)),
+          card('Noctis OS', 'Windows, files, games and live wallpapers.', 'preview-os', function () { openDesktop().then(closeChooser); }),
+          card('Original Noctis', 'Just the browser, straight to the web.', 'preview-web', closeChooser)),
         el('button', { class: 'pick-blank', text: 'Open in an about:blank tab', onclick: openBlank })));
     root.dataset.choose = 'on';
     $('#app').inert = true;

@@ -930,8 +930,7 @@
     name: 'Noctis Manga',
     single: true,
     words: 'manga comics reader chapters library',
-    icon: 'notepad',
-    iconSrc: 'https://cdn-icons-png.flaticon.com/512/29/29302.png',
+    icon: 'manga',
     run() {
       const win = openWin({ app: 'manga', w: 1040, h: 720, minW: 360, minH: 300 });
       const frame = h('iframe.w-integrated-frame', {
@@ -1055,7 +1054,7 @@ load();
   const mk = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids); return e; };
   const box = win => { const d = mk('div'); d.style.cssText = 'padding:16px;display:flex;flex-direction:column;gap:10px;height:100%;overflow:auto;box-sizing:border-box'; win.body.append(d); return d; };
 
-  app('wall-studio', { name: 'Wallpaper Studio', single: true, words: 'wallpaper gradient custom upload accent color customize', icon: 'image', run() {
+  app('wall-studio', { name: 'Wallpaper Studio', single: true, words: 'wallpaper gradient custom upload accent color customize', icon: 'wall-studio', run() {
     const win = openWin({ app: 'wall-studio', w: 460, h: 520, minW: 320, minH: 360 }), d = box(win);
     const color = v => mk('input', { type: 'color', value: v });
     const a = color('#1b1f5e'), b = color('#8a2be2'), c = color('#00c2a8'), acc = color(S.accent);
@@ -1069,7 +1068,7 @@ load();
     return win;
   } });
 
-  app('focus-timer', { name: 'Focus Timer', single: true, words: 'timer stopwatch pomodoro study clock', icon: 'clock', run() {
+  app('focus-timer', { name: 'Focus Timer', single: true, words: 'timer stopwatch pomodoro study clock', icon: 'focus-timer', run() {
     const win = openWin({ app: 'focus-timer', w: 340, h: 300, minW: 280, minH: 240 }), d = box(win);
     let left = 1500, end = 0, id = 0;
     const out = mk('div'); out.style.cssText = 'font-size:56px;text-align:center';
@@ -1082,7 +1081,7 @@ load();
     return win;
   } });
 
-  app('todo', { name: 'To-Do', single: true, words: 'todo tasks list homework checklist', icon: 'notepad', run() {
+  app('todo', { name: 'To-Do', single: true, words: 'todo tasks list homework checklist', icon: 'todo', run() {
     const win = openWin({ app: 'todo', w: 360, h: 460, minW: 280, minH: 300 }), d = box(win);
     let items = []; try { items = JSON.parse(localStorage.getItem('noctis_todo')) || []; } catch (e) {}
     const list = mk('div'), inp = mk('input', { placeholder: 'Add a task, press Enter' });
@@ -1097,8 +1096,7 @@ load();
     name: 'Noctis Games',
     single: true,
     words: 'games library arcade puzzle browser games',
-    icon: 'cards',
-    iconSrc: 'https://cdn-icons-png.flaticon.com/512/686/686589.png',
+    icon: 'games',
     run() {
       const win = openWin({ app: 'games', w: 1080, h: 740, minW: 360, minH: 300 });
       const frame = h('iframe.w-integrated-frame', {
@@ -1116,8 +1114,7 @@ load();
   app('wallpaper-engine', {
     name: 'Wallpaper Engine',
     words: 'wallpaper backgrounds live wallpaper gallery customize',
-    icon: 'image',
-    iconSrc: 'https://www.wallpaperengine.io/assets/img/wpe/wallpaper_engine.gif',
+    icon: 'wallpaper-engine',
     run() {
       const win = openWin({ app: 'wallpaper-engine', w: 1080, h: 720, minW: 380, minH: 320 });
       const frame = h('iframe.w-integrated-frame', {

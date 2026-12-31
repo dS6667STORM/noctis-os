@@ -4,7 +4,7 @@
   'use strict';
   const W = window.NoctisDesk = {};
   let host = null, root = null, stage = null, layer = null, shown = false;
-  const BAR = 48;
+  const BAR = 72;                          // the dock and the gap around it; --bar in desktop.css
 
   // ---------- Helpers ----------
   // h('div.w-a.w-b', { text, html, style, onclick, ... }, child, [children])
@@ -42,7 +42,7 @@
 
   // ---------- Settings ----------
   const S = Object.assign({
-    name: 'User', theme: 'dark', accent: '#0078d4', wall: 'live-midnight', align: 'center', trans: true, night: false, warm: 45, bright: 100,
+    name: 'User', theme: 'dark', accent: '#dd7f2d', wall: 'live-midnight', align: 'center', trans: true, night: false, warm: 45, bright: 100,
     vol: 60, dnd: false, h24: null, zoom: 100, motion: true, lockOn: true, widgets: true, icons: true, iconSize: 'm', showExt: false,
     bar: ['explorer', 'browser', 'store', 'notepad', 'media', 'settings'],
     start: ['browser', 'explorer', 'notepad', 'paint', 'photos', 'media', 'calculator', 'terminal', 'clock', 'settings', 'store', 'machines', 'cards', 'mines', 'web:YouTube', 'web:Discord', 'web:ChatGPT', 'web:Spotify'],
@@ -50,14 +50,18 @@
   }, read());
   function read() { try { return JSON.parse(localStorage.getItem('noctis_desk')) || {}; } catch (e) { return {}; } }
   if (!S.barReset) { S.bar = ['explorer', 'browser', 'store', 'notepad', 'media', 'settings']; S.barReset = true; try { localStorage.setItem('noctis_desk', JSON.stringify(S)); } catch (e) {} }
+  // Three names pointed at the same picture as another; anyone using one keeps the picture.
+  S.wall = { 'scene-light': 'scene-silver', 'scene-ocean': 'scene-aurora', 'scene-rose': 'scene-dusk' }[S.wall] || S.wall;
+  // The first look used blue; anyone who never chose a colour moves to the lamp colour.
+  if (!S.look2) { if (S.accent === '#0078d4') S.accent = '#dd7f2d'; S.look2 = true; try { localStorage.setItem('noctis_desk', JSON.stringify(S)); } catch (e) {} }
   function save() { try { localStorage.setItem('noctis_desk', JSON.stringify(S)); } catch (e) {} }
   const watchers = new Set();
   function set(patch) { Object.assign(S, patch); save(); apply(); watchers.forEach(f => f(patch)); }
 
   const LIVE = [['midnight', 'Night lake', 'stars'], ['aurora', 'Aurora snow', 'snow'], ['ember', 'Ember sparks', 'sparks']].map(([id, name, live]) => ({ id: 'live-' + id, name: name + ' (live)', live, src: 'assets/scenes/' + id + '.webp', small: 'assets/scenes/' + id + '-small.webp' }));
   const WALLS = LIVE.concat([['bloom', 'Bloom'], ['night', 'Night bloom'], ['ember', 'Ember'], ['violet', 'Violet'], ['mint', 'Mint']].map(([id, name]) => ({ id, name, src: 'assets/desktop/' + id + '.webp', small: 'assets/desktop/' + id + '-small.webp' }))
-    .concat([['midnight', 'Midnight'], ['aurora', 'Aurora'], ['dusk', 'Dusk'], ['pine', 'Pine'], ['light', 'Daylight'], ['ocean', 'Ocean'], ['rose', 'Rose'], ['silver', 'Silver'], ['moon', 'Moon']].map(([id, name]) => ({ id: 'scene-' + id, name, src: 'assets/scenes/' + id + '.webp', small: 'assets/scenes/' + id + (id === 'moon' ? '.webp' : '-small.webp') }))));
-  const ACCENTS = ['#0078d4', '#0099bc', '#038387', '#107c10', '#498205', '#ca5010', '#da3b01', '#e81123', '#c30052', '#bf0077', '#9a0089', '#744da9', '#8764b8', '#515c6b'];
+    .concat([['midnight', 'Midnight'], ['aurora', 'Aurora'], ['dusk', 'Dusk'], ['pine', 'Pine'], ['silver', 'Silver'], ['moon', 'Moon']].map(([id, name]) => ({ id: 'scene-' + id, name, src: 'assets/scenes/' + id + '.webp', small: 'assets/scenes/' + id + (id === 'moon' ? '.webp' : '-small.webp') }))));
+  const ACCENTS = ['#dd7f2d', '#c9a227', '#6f9a3c', '#2f9468', '#2391a3', '#3577d4', '#5b62d6', '#8757cc', '#b554b0', '#d04a7c', '#d14f3d', '#66758e'];
 
   let wallUrl = '';
   async function wallSrc() {
@@ -101,6 +105,7 @@
     if (!root) return;
     root.dataset.theme = S.theme;
     root.dataset.align = S.align;
+    paintSky();
     root.classList.toggle('solid', !S.trans);
     root.classList.toggle('still', !S.motion);
     root.classList.toggle('nowidgets', !S.widgets);
@@ -159,6 +164,21 @@
     }
     requestAnimationFrame(frame);
     return cv;
+  }
+  // The painted skies leave a spot for the moon; it is drawn there at tonight's phase.
+  const MOONS = { midnight: [75.4, 23.9], aurora: [75.4, 23.9], ocean: [75.4, 23.9], dusk: [75.4, 23.9], rose: [75.4, 23.9], pine: [66, 15], ember: [58.5, 17], silver: [72.8, 21] };
+  function sky() {
+    const at = !(S.vid && S.vidFor === S.wall) && /^(live|scene)-/.test(S.wall) && MOONS[S.wall.replace(/^\w+-/, '')];
+    return at ? h('div.w-sky', { 'aria-hidden': 'true', style: { '--mx': at[0] + '%', '--my': at[1] + '%', '--sky1': '#0b1730' }, html: host.moon.svg(host.moon.phase(Date.now())) }) : null;
+  }
+  let skyFor = '';
+  function paintSky() {
+    const key = S.wall + '|' + (S.vidFor === S.wall ? S.vid : '');
+    if (key === skyFor) return;
+    skyFor = key;
+    const wall = stage.querySelector('.w-wall'), old = wall.querySelector('.w-sky'), now = sky();
+    if (old) old.remove();
+    if (now) wall.append(now);
   }
   // Windows pick up a hint of the wallpaper, like Mica does.
   function tint(src) {
@@ -249,9 +269,11 @@
           ['Photos', 'photos'], ['Media Player', 'media'], ['Machines', 'machines'],
           ['Terminal', 'terminal'], ['Task Manager', 'taskmgr'], ['Clock', 'clock'],
           ['Mines', 'mines'], ['Solitaire', 'cards'], ['Settings', 'settings'],
-          ['Noctis', 'noctis'], ['Noctis Manga', 'manga'], ['Noctis Games', 'games'],
+          ['Noctis Manga', 'manga'], ['Noctis Games', 'games'],
           ['Wallpaper Engine', 'wallpaper-engine']
         ];
+        const twin = M.get('/Desktop/Noctis.lnk');
+        if (twin && twin.app === 'noctis') del(twin.p);
         const missingShortcuts = desktopApps.filter(([name]) => !M.has('/Desktop/' + name + '.lnk'))
           .map(([name, app], i) => ({ p: '/Desktop/' + name + '.lnk', app, m: Date.now(), c: Date.now() + i }));
         if (missingShortcuts.length) put(...missingShortcuts);
@@ -404,15 +426,6 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
   function appIcon(id, size) {
     const a = info(id);
     if (!a) return art('file', size);
-    const names = { explorer: 'File folder', browser: 'Globe with meridians', store: 'Shopping bags', notepad: 'Memo', calculator: 'Abacus', paint: 'Artist palette', photos: 'Framed picture', media: 'Musical note', terminal: 'Desktop computer', clock: 'Alarm clock', settings: 'Gear', machines: 'Laptop', cards: 'Joker', mines: 'Bomb', games: 'Video game', 'wallpaper-engine': 'Sunrise over mountains', 'wall-studio': 'Paintbrush', 'focus-timer': 'Stopwatch', todo: 'Clipboard' };
-    if (names[id]) {
-      const n = names[id], px = size || 24, box = h('span.w-i.w-app-logo', { style: { '--s': px + 'px' } });
-      const img = h('img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
-      img.onerror = () => box.replaceWith(art(typeof a.icon === 'function' ? a.icon() : a.icon, size));
-      img.src = 'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/' + encodeURIComponent(n) + '/3D/' + n.toLowerCase().split(' ').join('_') + '_3d.png';
-      box.append(img);
-      return box;
-    }
     if (a.iconSrc) {
       const px = size || 24;
       return h('span.w-i.w-app-logo', { style: { '--s': px + 'px' } },
@@ -679,7 +692,7 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
   }
   function barSpot(win) {
     const b = barBtns.get(win.app), r = b && b.getBoundingClientRect(), n = win.now, W0 = stage.clientWidth;
-    const tx = (r ? r.left + r.width / 2 : W0 / 2) - (n.x + n.w / 2), ty = stage.clientHeight - 24 - (n.y + n.h / 2);
+    const tx = (r ? r.left + r.width / 2 : W0 / 2) - (n.x + n.w / 2), ty = stage.clientHeight - 38 - (n.y + n.h / 2);
     return `translate(${tx}px,${ty}px) scale(${Math.min(.18, 120 / n.w)})`;
   }
   async function minimize(win) {
@@ -902,7 +915,7 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
       let b = barBtns.get(id);
       if (!b) {
         b = h('button.w-tb', { 'aria-label': info(id) ? info(id).name : id, onclick: e => barClick(id, e), onauxclick: e => { if (e.button === 1) launch(id); }, oncontextmenu: e => { e.preventDefault(); hidePeek(); barMenu(id, b); },
-          onpointerenter: e => { if (e.pointerType !== 'touch') peekLater(id, b); }, onpointerleave: () => peekLater(null) }, appIcon(id, 26), h('i'));
+          onpointerenter: e => { if (e.pointerType !== 'touch') peekLater(id, b); }, onpointerleave: () => peekLater(null) }, appIcon(id, 38), h('i'));
         barBtns.set(id, b);
       }
       const mine = wins.filter(w => w.app === id && w.desk === desk);
@@ -1022,23 +1035,27 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
   PANELS.start = () => {
     const main = h('div.w-smain');
     function pinned() {
-      const pins = S.start.filter(info), recent = S.recent.filter(p => fs.get(p)).concat(sortNodes(fs.all().filter(n => !n.d && !n.app), 'm', -1).map(n => n.p)).filter((p, i, l) => l.indexOf(p) === i).slice(0, 6);
+      const pins = S.start.filter(info), recent = S.recent.filter(p => fs.get(p)).concat(sortNodes(fs.all().filter(n => !n.d && !n.app), 'm', -1).map(n => n.p)).filter((p, i, l) => l.indexOf(p) === i).slice(0, 4);
       main.replaceChildren(h('div.w-shead', {}, h('h3', { text: 'Pinned' }), h('button.w-more', { onclick: all }, 'All apps', glyph('right', 12))),
-        h('div.w-pins', {}, pins.map(id => h('button', { onclick: () => launch(id), oncontextmenu: ctx(id) }, appIcon(id, 32), h('span', { text: info(id).name })))),
-        h('div.w-shead', {}, h('h3', { text: 'Recommended' }), h('button.w-more', { onclick: () => launch('explorer', '/Documents') }, 'More', glyph('right', 12))),
+        h('div.w-pins', {}, pins.map(id => h('button', { onclick: () => launch(id), oncontextmenu: ctx(id) }, appIcon(id, 46), h('span', { text: info(id).name })))),
+        h('div.w-shead', {}, h('h3', { text: 'Recent files' }), h('button.w-more', { onclick: () => launch('explorer', '/Documents') }, 'Open Files', glyph('right', 12))),
         h('div.w-recs', {}, recent.map(p => { const n = fs.get(p); return h('button', { onclick: () => { closePanels(); openPath(p); } }, nodeIcon(n, 30), h('span', {}, h('b', { text: shownName(n) }), h('small', { text: ago(n.m) }))); })));
     }
     function all() {
       let letter = '';
       main.replaceChildren(h('div.w-shead', {}, h('h3', { text: 'All apps' }), h('button.w-more', { onclick: pinned }, glyph('left', 12), 'Back')),
-        h('div.w-all', {}, installed().map(a => { const l = a.name[0].toUpperCase(), head = l !== letter && h('h4', { text: letter = l }); return [head, h('button', { onclick: () => launch(a.id), oncontextmenu: ctx(a.id) }, appIcon(a.id, 24), h('span', { text: a.name }))]; })));
+        h('div.w-all', {}, installed().map(a => { const l = a.name[0].toUpperCase(), head = l !== letter && h('h4', { text: letter = l }); return [head, h('button', { onclick: () => launch(a.id), oncontextmenu: ctx(a.id) }, appIcon(a.id, 30), h('span', { text: a.name }))]; })));
       play(main, [{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], 200);
     }
     pinned();
     const power = h('button.w-pow', { 'aria-label': 'Power', title: 'Power', onclick: () => { const r = power.getBoundingClientRect(), m = menu(r.left, r.top, powerItems()); m.style.top = r.top - m.offsetHeight - 6 + 'px'; m.style.left = r.right - m.offsetWidth + 'px'; } }, glyph('power', 18));
     const sb = searchBox('', e => { const v = e.target.value; if (v) { toggle('search', v); } });
-    return h('div.w-panel.w-start', { role: 'dialog', 'aria-label': 'Start' }, sb, main,
-      h('div.w-sfoot', {}, h('button.w-user', { onclick: () => launch('settings', 'accounts') }, avatar(30), h('span', { text: S.name })), power));
+    const p = host.moon.phase(Date.now());
+    return h('div.w-panel.w-start', { role: 'dialog', 'aria-label': 'Start' },
+      h('div.w-tonight', {}, h('div', {}, h('div.w-bigtime', { text: bigTime() }), h('p', { text: longDate() }), h('p', { text: host.moon.name(p) })),
+        h('div.w-me', {}, h('button.w-user', { onclick: () => launch('settings', 'accounts') }, avatar(32), h('span', { text: S.name })),
+          h('button.w-pow', { 'aria-label': 'Lock', title: 'Lock', onclick: () => lock() }, glyph('lock', 18)), power)),
+      h('div.w-sright', {}, sb, main));
   };
   function powerItems() {
     return [{ t: 'Back to Noctis', i: 'back', run: () => W.hide() }, '-', { t: 'Lock', i: 'lock', k: 'Alt+L', run: () => lock() }, { t: 'Sleep', i: 'moon', run: sleep }, { t: 'Restart', i: 'refresh', run: () => powerOff(true) }, { t: 'Shut down', i: 'power', run: () => powerOff(false) }];
@@ -1082,7 +1099,7 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
       const group = (title, items, big) => items.length ? [h('h4', { text: title }), items.map(x => { const i = rows.length, b = h('button' + (big ? '.big' : ''), { onclick: x.run, onpointermove: () => { if (at !== i) pick(i); } }, x.icon(big ? 32 : 20), h('span', {}, h('b', { text: x.name }), big && h('small', { text: x.kind }))); rows.push({ b, x }); return b; })] : null;
       if (!q) {
         side.hidden = true;
-        list.replaceChildren(h('h4', { text: 'Top apps' }), h('div.w-top', {}, S.start.filter(info).slice(0, 6).map(id => h('button', { onclick: () => launch(id), oncontextmenu: ctx(id) }, appIcon(id, 32), h('span', { text: info(id).name })))),
+        list.replaceChildren(h('h4', { text: 'Top apps' }), h('div.w-top', {}, S.start.filter(info).slice(0, 6).map(id => h('button', { onclick: () => launch(id), oncontextmenu: ctx(id) }, appIcon(id, 42), h('span', { text: info(id).name })))),
           h('h4', { text: 'Recent' }), S.recent.filter(p => fs.get(p)).slice(0, 5).map(p => h('button', { onclick: () => { closePanels(); openPath(p); } }, nodeIcon(fs.get(p), 20), h('span', {}, h('b', { text: nameOf(p) })))),
           h('h4', { text: 'Quick searches' }), [['Games', 'https://www.crazygames.com'], ['Machines', null]].map(([t, u]) => h('button', { onclick: () => u ? launch('browser', { url: u }) : launch('machines') }, glyph('search', 16), h('span', {}, h('b', { text: t })))));
         return;
@@ -1158,7 +1175,7 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
       h('div.w-wgrid', {}, card('moon', 'Moon tonight', 'lunar', h('div.w-moonrow', {}, h('span.w-moon', { html: host.moon.svg(p) }), h('div', {}, h('b', { text: host.moon.name(p) }), h('small', { text: Math.round((1 - Math.cos(2 * Math.PI * p)) * 50) + '% lit. Full moon in ' + next + (next === 1 ? ' day.' : ' days.') })))),
         card('clock', 'Calendar', 'cal', calendar()), card('shield', 'Proxy', 'net', h('b', { text: PROXY[s.state] }), h('small', { text: s.ms !== null && s.state === 'ready' ? s.ms + ' ms, ' + s.blocked + ' requests blocked' : 'Connects when you open a website' })),
         card('disk', 'Storage', 'disk', disk), card('pencil', 'Quick note', 'jot', h('textarea', { placeholder: 'Write something to remember', 'aria-label': 'Quick note', value: S.note, oninput: e => { S.note = e.target.value; save(); } })),
-        card('star', 'Jump back in', 'jump', h('div.w-top', {}, ['cards', 'mines', 'paint', 'machines'].map(id => h('button', { onclick: () => launch(id) }, appIcon(id, 30), h('span', { text: info(id).name })))))));
+        card('star', 'Jump back in', 'jump', h('div.w-top', {}, ['cards', 'mines', 'paint', 'machines'].map(id => h('button', { onclick: () => launch(id) }, appIcon(id, 40), h('span', { text: info(id).name })))))));
   };
   async function usage() { try { const e = await navigator.storage.estimate(); return { used: e.usage || 0, total: e.quota || 1 }; } catch (e) { return { used: 0, total: 1 }; } }
   PANELS.run = () => {
@@ -1356,7 +1373,7 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
   // ---------- The desktop itself ----------
   let deskBox, deskView;
   function deskItems() {
-    const [cw, ch] = { s: [76, 78], m: [84, 94], l: [112, 124] }[S.iconSize], rows = Math.max(1, Math.floor((stage.clientHeight - BAR - 8) / ch)), cols = Math.max(1, Math.floor(stage.clientWidth / cw));
+    const [cw, ch] = { s: [90, 84], m: [96, 102], l: [116, 128] }[S.iconSize], rows = Math.max(1, Math.floor((stage.clientHeight - BAR - 8) / ch)), cols = Math.max(1, Math.floor(stage.clientWidth / cw));
     const list = [{ p: '::pc', name: 'This PC', icon: s => art('pc', s), open: () => launch('explorer', '/') }, { p: '::bin', name: 'Recycle Bin', icon: s => art(fs.list(BIN).length ? 'bin-full' : 'bin', s), drop: BIN, open: () => launch('explorer', BIN), menu: () => [{ t: 'Empty Recycle Bin', i: 'trash', off: !fs.list(BIN).length, run: emptyBin }] },
       { p: '::noctis', name: 'Original Noctis', icon: s => art('noctis', s), open: () => W.hide() }].concat(fs.list('/Desktop').sort((a, b) => a.c - b.c || !!b.app - !!a.app).map(n => ({ p: n.p, n })));
     const used = new Set(), key = (c, r) => c + ',' + r;
@@ -1385,15 +1402,15 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
     };
     const enter = () => { const b = lockBox; lockBox = null; b.classList.add('gone'); if (!quiet) chime('start'); quiet = false; setTimeout(() => b.remove(), 420); layer.inert = false; if (front) front.el.focus({ preventScroll: true }); };
     lockBox = h('div.w-lock', { tabindex: '-1', onclick: open, onkeydown: e => { e.stopPropagation(); if (e.key === 'Escape' && lockBox) return lockBox.classList.remove('ask'); if (e.target === lockBox) { e.preventDefault(); open(); } } },
-      h('div.w-lockt', {}, h('div.w-bigtime', { text: bigTime() }), h('div', { text: longDate() })), h('div.w-locku', {}, avatar(150), h('h2', { text: S.name }), h('button.w-signin', { text: 'Sign in', onclick: e => { e.stopPropagation(); enter(); } })),
+      sky(), h('div.w-lockt', {}, h('div.w-bigtime', { text: bigTime() }), h('div', { text: longDate() })), h('div.w-locku', {}, avatar(104), h('h2', { text: S.name }), h('button.w-signin', { text: 'Sign in', onclick: e => { e.stopPropagation(); enter(); } })),
       h('div.w-locks', {}, glyph('wifi', 20), battery && glyph('battery', 22), h('button', { 'aria-label': 'Back to Noctis', title: 'Back to Noctis', onclick: e => { e.stopPropagation(); W.hide(); } }, glyph('power', 20))));
     layer.inert = true;
     root.append(lockBox);
     lockBox.focus();
   }
-  const ring = () => h('div.w-ring', {}, [0, 1, 2, 3, 4].map(i => h('i', { style: { '--d': i * .11 + 's' } })));
+  const ring = () => h('div.w-ring', { role: 'progressbar', 'aria-label': 'Loading' });   // a moon going through its phases
   async function boot() {
-    const b = h('div.w-boot', {}, art('start', 92), ring());
+    const b = h('div.w-boot', {}, ring(), h('p.w-word', { text: 'noctis' }));
     root.append(b);
     await wait(S.motion ? 1500 : 300);
     if (S.lockOn) lock();
@@ -1448,10 +1465,10 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
     tray = h('button.w-trayb', { 'data-p': 'quick', 'aria-label': 'Quick settings', 'aria-expanded': 'false', onclick: () => toggle('quick') });
     clockBtn = h('button.w-clock', { 'data-p': 'notes', 'aria-label': 'Clock and notifications', 'aria-expanded': 'false', onclick: () => toggle('notes') });
     moonBtn = h('button.w-weather', { 'data-p': 'widgets', 'aria-label': 'Widgets', 'aria-expanded': 'false', onclick: () => toggle('widgets') });
-    const startB = h('button.w-tb.w-go', { 'data-p': 'start', 'aria-label': 'Start', title: 'Start', 'aria-expanded': 'false', onclick: () => toggle('start'), oncontextmenu: e => { e.preventDefault(); quickLinks(); } }, art('start', 26));
+    const startB = h('button.w-tb.w-go', { 'data-p': 'start', 'aria-label': 'Start', title: 'Start', 'aria-expanded': 'false', onclick: () => toggle('start'), oncontextmenu: e => { e.preventDefault(); quickLinks(); } }, art('start', 30));
     taskbar = h('nav.w-bar', { 'aria-label': 'Taskbar', oncontextmenu: e => { if (e.defaultPrevented) return; e.preventDefault(); const m = menu(e.clientX, e.clientY, [{ t: 'Task Manager', i: 'chart', run: () => launch('taskmgr') }, { t: 'Taskbar settings', i: 'gear', run: () => launch('settings', 'personal') }]); m.style.top = root.clientHeight - BAR - m.offsetHeight - 6 + 'px'; } },
-      moonBtn, h('div.w-mid', {}, startB, h('button.w-find1', { 'data-p': 'search', 'aria-label': 'Search', 'aria-expanded': 'false', onclick: () => toggle('search') }, glyph('search', 16), h('span', { text: 'Search' })),
-        h('button.w-tb', { 'aria-label': 'Task view', title: 'Task view', onclick: () => taskView() }, h('span.w-tvicon', {}, glyph('taskview', 22))), strip),
+      moonBtn, h('div.w-mid', {}, startB, h('button.w-tb.w-find1', { 'data-p': 'search', 'aria-label': 'Search', title: 'Search', 'aria-expanded': 'false', onclick: () => toggle('search') }, glyph('search', 20)),
+        h('button.w-tb', { 'aria-label': 'Task view', title: 'Task view', onclick: () => taskView() }, h('span.w-tvicon', {}, glyph('taskview', 21))), h('hr'), strip),
       h('div.w-tray', {}, tray, clockBtn, h('button.w-peekd', { 'aria-label': 'Show desktop', title: 'Show desktop', onclick: peekDesktop })));
     layer = h('div.w-layer'); toasts = h('div.w-toasts', { 'aria-live': 'polite' });
     deskBox = h('div.w-desk', { 'data-drop': '/Desktop', role: 'listbox', 'aria-label': 'Desktop' });
