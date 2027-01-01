@@ -182,7 +182,7 @@
 
   // ---------- Proxy engines ----------
   // An engine's files load only when that engine is needed. Scramjet is the default; the others are fallbacks.
-  var ENGINES = { scramjet: { src: 'Scramjet/zc-scramjet.js?v=30', api: 'LumenScramjet', label: 'Scramjet' } };
+  var ENGINES = { scramjet: { src: 'Scramjet/zc-scramjet.js?v=32', api: 'LumenScramjet', label: 'Scramjet' } };
   var scripts = Object.create(null);
   function loadEngine(id) {
     var en = ENGINES[id];
@@ -832,7 +832,7 @@
   // ---------- Desktop ----------
   // Noctis OS, the desktop, lives in assets/desktop/ and loads the first time it is opened.
   // It covers Noctis rather than sitting in a tab, so its windows stay open when you come back here.
-  var DESK = '?v=31', deskJob = null;
+  var DESK = '?v=32', deskJob = null;
   function loadDesktop() {
     return deskJob || (deskJob = new Promise(function (ok, fail) {
       function bad() { deskJob = null; fail(new Error('The desktop files are missing')); }

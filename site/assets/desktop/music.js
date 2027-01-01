@@ -116,8 +116,11 @@
   const deck = () => { try { const d = Y.frame.contentDocument, p = d.querySelector('#movie_player'); return p && p.playVideo && p.getVideoData ? p : null; } catch (e) { return null; } };
   // When YouTube lets people skip an ad, its own Skip button shows above the bar. Nothing else of the player ever does.
   function offer(b) {
-    if (!Y.box || (!b && !Y.skip)) return; const r = b && b.getBoundingClientRect(); Y.skip = !!b; Y.box.classList.toggle('on', !!b); Y.box.inert = !b;
-    Y.box.style.cssText = b ? 'width:' + r.width + 'px;height:' + r.height + 'px' : ''; Y.frame.style.left = b ? -r.left + 'px' : ''; Y.frame.style.top = b ? -r.top + 'px' : '';
+    const box = Y.box; if (!box || (!b && !Y.skip)) return; Y.skip = !!b; clearTimeout(box.tm);
+    if (!b) {      // for a moment the empty place still catches clicks, so a late press doesn't land on the song underneath
+      box.classList.replace('on', 'gone'); box.tm = setTimeout(() => { box.classList.remove('gone'); box.inert = true; box.style.cssText = ''; if (box.firstChild) box.firstChild.style.cssText = ''; }, 700); return;
+    }
+    const r = b.getBoundingClientRect(); box.inert = false; box.classList.remove('gone'); box.classList.add('on'); box.style.cssText = 'width:' + r.width + 'px;height:' + r.height + 'px'; Y.frame.style.left = -r.left + 'px'; Y.frame.style.top = -r.top + 'px';
   }
   const keys = () => { try { const m = Y.frame.contentWindow.navigator.mediaSession; m.setActionHandler('nexttrack', () => skip(1)); m.setActionHandler('previoustrack', () => skip(-1)); } catch (e) {} };   // the keyboard's music keys
   function tube(x) {

@@ -224,7 +224,25 @@
     var transport = new LibcurlClient({ wisp: wisp });
     await timeout(transport.init(), 30000, 'libcurl init'); // loads libcurl WASM + sets the Wisp URL
     joinSocketIoFragments(transport);
+    keepPace(transport.session);
     return transport;
+  }
+
+  // libcurl runs on a page timer, and browsers slow those to one tick a second while the tab is in the background, so
+  // the proxy would crawl: the next song would not start until the person came back. A worker's timers keep their
+  // pace, so while the tab is hidden a worker beats time for libcurl.
+  var paced = [], beat = null;
+  function keepPace(session) {
+    if (!session || !session.event_loop_func || !global.Worker) return;
+    paced.push(session);
+    if (beat) return;
+    try {
+      beat = new Worker(URL.createObjectURL(new Blob(['var t;onmessage=function(e){clearInterval(t);if(e.data)t=setInterval(function(){postMessage(0)},e.data)}'], { type: 'text/javascript' })));
+    } catch (e) { return; }
+    beat.onmessage = function () { paced.forEach(function (s) { if (s.event_loop && s.session_ptr) try { s.event_loop_func(); } catch (e) {} }); };
+    var set = function () { beat.postMessage(document.hidden ? 15 : 0); };
+    document.addEventListener('visibilitychange', set);
+    set();
   }
 
   // libcurl.js hands each fragment of a fragmented WebSocket message to the page as a message of its own.
