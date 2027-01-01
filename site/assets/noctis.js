@@ -86,6 +86,7 @@
       { n: 'Settings', u: 'app:settings', i: 'gear' },
       { n: 'Wallpapers', u: 'app:wallpapers', i: 'image' },
       { n: 'Wallpaper Engine', u: 'app:wallpaper-engine', i: 'image' },
+      { n: 'Music', u: 'app:music', i: 'music' },
       { n: 'Noctis Games', u: 'app:games', i: 'cards' }
     ] }
   ];
@@ -93,7 +94,8 @@
   var INTERNAL = {
     'app:home': { title: 'Home', icon: 'home', build: buildHome },
     'app:desktop': { title: 'Noctis OS', icon: 'desk' },          // opens over Noctis instead of in a tab, see visit()
-    'app:games': { title: 'Noctis Games', icon: 'cards', desk: 'games' },                       // these two are Noctis OS apps
+    'app:music': { title: 'Music', icon: 'music', desk: 'music' },                               // these three are Noctis OS apps
+    'app:games': { title: 'Noctis Games', icon: 'cards', desk: 'games' },
     'app:wallpaper-engine': { title: 'Wallpaper Engine', icon: 'image', desk: 'wallpaper-engine' },
     'app:settings': { title: 'Settings', icon: 'gear', build: buildSettings },
     'app:wallpapers': { title: 'Wallpapers', icon: 'image', build: buildWallpapers },
@@ -180,7 +182,7 @@
 
   // ---------- Proxy engines ----------
   // An engine's files load only when that engine is needed. Scramjet is the default; the others are fallbacks.
-  var ENGINES = { scramjet: { src: 'Scramjet/zc-scramjet.js', api: 'LumenScramjet', label: 'Scramjet' } };
+  var ENGINES = { scramjet: { src: 'Scramjet/zc-scramjet.js?v=30', api: 'LumenScramjet', label: 'Scramjet' } };
   var scripts = Object.create(null);
   function loadEngine(id) {
     var en = ENGINES[id];
@@ -432,11 +434,16 @@
       sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-presentation allow-pointer-lock allow-top-navigation-by-user-activation'
     });
   }
+  // The proxy answers a site it can't reach with an empty 5xx page, which would otherwise show as plain white.
+  function blankError(f) {
+    try { var n = f.contentWindow.performance.getEntriesByType('navigation')[0], b = f.contentDocument.body; return !!n && n.responseStatus >= 500 && (!b || b.innerText.trim().length < 40 || /^Internal Service Worker Error/.test(b.innerText)); } catch (e) { return false; }
+  }
   function newFrame(t) {
     var f = webFrame(t.title);
     f.addEventListener('load', function () {
       if (t.frame !== f || !realUrl(t)) return;
       stopLoading(t);
+      if (blankError(f)) return showCover(t, new Error('The site didn’t answer. It may be down, or the address may be wrong.'));
       follow(t);
       try {   // clicks and shortcuts inside a page never reach this document on their own
         f.contentWindow.addEventListener('pointerdown', function () { select(t.id); closeMenu(); }, true);
@@ -750,6 +757,8 @@
   }
   window.addEventListener('noctis-proxy', function (e) { paintProxy(e.detail); });
   $('#proxy-pill').onclick = function () { go('app:proxy'); };
+  $('#btn-music').onclick = function () { openDesktop('music'); };
+  $('#btn-games').onclick = function () { openDesktop('games'); };
 
   function buildProxy() {
     var page = el('div', { class: 'sheet' }), body = el('div');
@@ -823,17 +832,17 @@
   // ---------- Desktop ----------
   // Noctis OS, the desktop, lives in assets/desktop/ and loads the first time it is opened.
   // It covers Noctis rather than sitting in a tab, so its windows stay open when you come back here.
-  var DESK = '?v=8', deskJob = null;
+  var DESK = '?v=31', deskJob = null;
   function loadDesktop() {
     return deskJob || (deskJob = new Promise(function (ok, fail) {
       function bad() { deskJob = null; fail(new Error('The desktop files are missing')); }
       var css = el('link', { rel: 'stylesheet', href: 'assets/desktop/desktop.css' + DESK, onerror: bad });
       var styled = new Promise(function (done) { css.addEventListener('load', done); });
       document.head.append(css);
-      ['icons', 'shell', 'apps'].forEach(function (name) {
+      ['icons', 'shell', 'apps', 'music'].forEach(function (name) {
         var s = el('script', { src: 'assets/desktop/' + name + '.js' + DESK, onerror: bad });
         s.async = false;                             // keep them in order
-        if (name === 'apps') s.addEventListener('load', function () { styled.then(ok); });
+        if (name === 'music') s.addEventListener('load', function () { styled.then(ok); });
         document.head.append(s);
       });
     }));
@@ -847,8 +856,12 @@
   var deskHost = {
     apps: APPS.filter(function (a) { return !a.i && !a.vm; }), groups: GROUPS,
     tile: appTile, site: function (url) { var h = hostOf(url); return tile(h, h, '#4a5b78'); },
+    fetch: function (u, o) { return loadEngine('scramjet').then(function (api) { return api.wispFetch(u, o); }); },   // any address, through the proxy
+    warm: function (u) { if (window.LumenScramjet && !isExternal(u)) LumenScramjet.warm(u); },
+    // Search suggestions for the address bar, asked for through the proxy like everything else.
+    suggest: function (q) { return window.LumenScramjet && LumenScramjet.started() ? LumenScramjet.wispFetch('https://duckduckgo.com/ac/?type=list&q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (j) { return Array.isArray(j[1]) ? j[1] : []; }).catch(function () { return []; }) : Promise.resolve([]); },
     normalize: normalize, isExternal: isExternal, openExternal: openExternal,
-    frame: webFrame, openPage: openPage,
+    frame: webFrame, openPage: openPage, blankError: blankError,
     realUrl: function (frame) { try { return decode(frame.contentWindow.location.href); } catch (e) { return null; } },
     loadEngine: function () { return loadEngine('scramjet'); }, startEngine: function () { return startEngine('scramjet'); },
     moon: { phase: moonPhase, name: moonName, svg: moonSvg },
@@ -1185,6 +1198,6 @@
   // Once the home screen is painted, get the engine ready so the first page opens quickly.
   var idle = window.requestIdleCallback || function (f) { setTimeout(f, 200); };
   idle(function () {
-    startEngine(engineOrder()[0]).catch(function (e) { console.warn('[Noctis] The proxy is not ready yet:', e); });
+    startEngine(engineOrder()[0]).then(function (api) { if (!document.hidden) pinnedApps().slice(0, 4).forEach(function (a) { if (!isExternal(a.u)) api.warm(a.u); }); return api; }).catch(function (e) { console.warn('[Noctis] The proxy is not ready yet:', e); });
   }, { timeout: 1500 });
 })();

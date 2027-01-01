@@ -4,7 +4,7 @@ A desktop and a browser that live in one tab. It is a plain static site: no buil
 
 ![The Noctis OS desktop](site/assets/preview-os.webp)
 
-- **Noctis OS**: windows you can snap, a dock, Start, files, a store, 900+ games, manga, and live wallpapers with tonight's real moon.
+- **Noctis OS**: windows you can snap, a dock, Start, files, a browser with tabs, history and suggestions, 3,000 games, music, weather, manga, and live wallpapers with tonight's real moon.
 - **Original Noctis**: tabs, split screen and a home page, for going straight to the web.
 - **Machines**: Linux, FreeDOS, KolibriOS and more, running inside the page.
 
@@ -63,12 +63,17 @@ Names that don't point at the server are refused, and at most 40 new names a day
 | `site/assets/vm.js`, `site/vm/` | Machines, the v86 emulator and its disk images |
 | `site/Scramjet/`, `site/libcurl/`, `site/baremux/`, `site/*sw.js` | The proxy. Keep these at their paths |
 | `deploy/` | The server setup |
+| `tools/update-games.js` | Rebuilds the games list: `node tools/update-games.js` |
 | `docs/old-notes/` | Notes from earlier versions |
 
-After changing `noctis.js`, `noctis.css` or `vm.js`, raise their `?v=` in both `site/index.html` and `site/noctis-sw.js`. After changing anything in `site/assets/desktop/`, raise `DESK` in `noctis.js`. Otherwise returning visitors keep the old copy.
+After changing `noctis.js`, `noctis.css` or `vm.js`, raise their `?v=` in both `site/index.html` and `site/noctis-sw.js`. After changing anything in `site/assets/desktop/`, raise `DESK` in `noctis.js`. Otherwise returning visitors keep the old copy. For a new release, raise the version in `site/version.json` and `W.VERSION` in `shell.js` too; Settings > Noctis Update shows it.
 
 Web pages travel through a public [Wisp](https://github.com/MercuryWorkshop/wisp-protocol) server. Anyone can switch to their own under Proxy.
 
 ## Credits
+
+Music: the song lists and search come from the music page of Achroma (svg-main), and the songs play in YouTube's own player with YouTube's ads, kept off the screen so only album covers show. The list server belongs to that project and can change or go away; radio ([Radio Browser](https://www.radio-browser.info)) and independent artists ([Audius](https://audius.co)) keep working without it. The address is `LISTS` at the top of `site/assets/desktop/music.js`.
+
+Games come from [GamePix](https://www.gamepix.com), which offers them for other sites to embed and shows its own ads. Weather data is from [Open-Meteo](https://open-meteo.com).
 
 See [LICENSE](LICENSE). The proxy engine, emulator, disk images and fonts keep their own licenses, next to their files.

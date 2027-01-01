@@ -188,16 +188,18 @@
     var order = preferenceOrder();
     var picked = await new Promise(function (resolve) {
       var state = order.map(function () { return 'pending'; });
-      var settled = false;
+      var settled = false, late = false;
       if (!order.length) return resolve(null);
+      setTimeout(function () { late = true; check(); }, 450);  // after that the first one that answers is used
       // Take the most preferred server that is up. One further down the order is used only once every
       // server above it has failed, so a down server never sends a user to the wrong one by accident.
       function check() {
         if (settled) return;
         for (var i = 0; i < order.length; i++) {
           if (state[i] === 'up') { settled = true; return resolve(order[i]); }
-          if (state[i] === 'pending') return; // wait for a more preferred server to answer
+          if (state[i] === 'pending' && !late) return; // wait a moment for a more preferred server to answer
         }
+        if (state.indexOf('pending') >= 0) return;
         settled = true; resolve(null);       // every server failed
       }
       order.forEach(function (url, i) {
@@ -312,7 +314,7 @@
   // Noctis: websites' public files (scripts, styles, fonts, images) are kept on this device, so pages do not
   // fetch them through the proxy every time. Only what a site itself marks as publicly cacheable is kept:
   // never pages, never anything private, and never a response that sets a cookie.
-  var FILES = 'noctis-files-v1', MAX_FILES = 1500, known = null;
+  var FILES = 'noctis-files-v1', MAX_FILES = 3000, known = null;
   var KEEP = /^(text\/css|text\/javascript|application\/(x-)?javascript|application\/wasm|font\/|application\/font|image\/)/i;
   function headerOf(list, name) {
     var out = [];
@@ -375,7 +377,7 @@
   function warm(url) {
     try {
       var u = new URL(url);
-      if (!controller || Date.now() - (warmed[u.host] || 0) < 45000) return;
+      if (!transportPromise || Date.now() - (warmed[u.host] || 0) < 45000) return;
       warmed[u.host] = Date.now();
       (YOUTUBE_HOSTS.test(u.hostname) && activeWisp !== YOUTUBE_WISP && !isForcedWisp() ? getYoutubeTransport() : Promise.resolve(null))
         .then(function (t) { return t || getTransport(); })
@@ -511,6 +513,8 @@
         }
         throw new Error('This browser has service workers turned off. A school or work device can block them; in Safari, Private Browsing and Lockdown Mode do too.');
       }
+      var early = [getTransport(), registerWorker()];        // started first, so they overlap with the scripts below
+      early.forEach(function (p) { p.catch(function () {}); });
       var scriptJobs = [];
       if (!global.$scramjet) scriptJobs.push(loadScript(new URL('scramjet.js', SJ_DIR).href));
       if (!global.$scramjetController || !global.$scramjetController.Controller) {
@@ -518,7 +522,7 @@
       }
       if (scriptJobs.length) await Promise.all(scriptJobs);
 
-      var results = await Promise.all([getTransport(), registerWorker()]);
+      var results = await Promise.all(early);
       var transport = results[0];
       registration = results[1];
       attachRevive();

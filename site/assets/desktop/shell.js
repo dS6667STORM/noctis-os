@@ -40,20 +40,25 @@
     return (n < 10 ? n.toFixed(1) : Math.round(n)) + ' ' + u[i];
   }
 
+  W.VERSION = '3.0';
+  const firstRun = (() => { try { return !localStorage.getItem('noctis_desk'); } catch (e) { return false; } })(), startedAt = Date.now();
+
   // ---------- Settings ----------
   const S = Object.assign({
     name: 'User', theme: 'dark', accent: '#dd7f2d', wall: 'live-midnight', align: 'center', trans: true, night: false, warm: 45, bright: 100,
     vol: 60, dnd: false, h24: null, zoom: 100, motion: true, lockOn: true, widgets: true, icons: true, iconSize: 'm', showExt: false,
-    bar: ['explorer', 'browser', 'store', 'notepad', 'media', 'settings'],
-    start: ['browser', 'explorer', 'notepad', 'paint', 'photos', 'media', 'calculator', 'terminal', 'clock', 'settings', 'store', 'machines', 'cards', 'mines', 'web:YouTube', 'web:Discord', 'web:ChatGPT', 'web:Spotify'],
+    bar: ['explorer', 'browser', 'games', 'store', 'notepad', 'media', 'settings'],
+    start: ['browser', 'explorer', 'games', 'notepad', 'photos', 'media', 'weather', 'terminal', 'clock', 'settings', 'store', 'machines', 'paint', 'calculator', 'web:YouTube', 'web:Discord', 'web:ChatGPT', 'web:Spotify'],
     web: ['YouTube', 'Discord', 'ChatGPT', 'Spotify', 'Reddit', 'GitHub'], recent: [], spots: {}, favs: null, note: '', cards: {}, best: {}
   }, read());
   function read() { try { return JSON.parse(localStorage.getItem('noctis_desk')) || {}; } catch (e) { return {}; } }
-  if (!S.barReset) { S.bar = ['explorer', 'browser', 'store', 'notepad', 'media', 'settings']; S.barReset = true; try { localStorage.setItem('noctis_desk', JSON.stringify(S)); } catch (e) {} }
+  if (!S.barReset) { S.bar = ['explorer', 'browser', 'games', 'store', 'notepad', 'media', 'settings']; S.barReset = true; try { localStorage.setItem('noctis_desk', JSON.stringify(S)); } catch (e) {} }
   // Three names pointed at the same picture as another; anyone using one keeps the picture.
   S.wall = { 'scene-light': 'scene-silver', 'scene-ocean': 'scene-aurora', 'scene-rose': 'scene-dusk' }[S.wall] || S.wall;
   // The first look used blue; anyone who never chose a colour moves to the lamp colour.
   if (!S.look2) { if (S.accent === '#0078d4') S.accent = '#dd7f2d'; S.look2 = true; try { localStorage.setItem('noctis_desk', JSON.stringify(S)); } catch (e) {} }
+  // Version 3 brought Games and Music; they join the dock once, and can be unpinned as usual.
+  if (!S.v3) { ['games', 'music'].forEach(id => { if (!S.bar.includes(id)) S.bar.splice(2, 0, id); if (!S.start.includes(id)) S.start.splice(2, 0, id); }); S.v3 = true; }
   function save() { try { localStorage.setItem('noctis_desk', JSON.stringify(S)); } catch (e) {} }
   const watchers = new Set();
   function set(patch) { Object.assign(S, patch); save(); apply(); watchers.forEach(f => f(patch)); }
@@ -267,7 +272,7 @@
           ['Browser', 'browser'], ['File Explorer', 'explorer'], ['Store', 'store'],
           ['Notepad', 'notepad'], ['Calculator', 'calculator'], ['Paint', 'paint'],
           ['Photos', 'photos'], ['Media Player', 'media'], ['Machines', 'machines'],
-          ['Terminal', 'terminal'], ['Task Manager', 'taskmgr'], ['Clock', 'clock'],
+          ['Terminal', 'terminal'], ['Task Manager', 'taskmgr'], ['Clock', 'clock'], ['Weather', 'weather'], ['Music', 'music'],
           ['Mines', 'mines'], ['Solitaire', 'cards'], ['Settings', 'settings'],
           ['Noctis Manga', 'manga'], ['Noctis Games', 'games'],
           ['Wallpaper Engine', 'wallpaper-engine']
@@ -618,6 +623,7 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
   const area = () => ({ w: stage.clientWidth, h: stage.clientHeight - BAR });
   const small = () => stage.clientWidth < 720;
 
+  let tapX = 0, tapY = 0, tapAt = 0, lastInput = Date.now();
   function openWin(o) {
     const a = area(), w = Math.min(o.w || 820, a.w - 16), ht = Math.min(o.h || 560, a.h - 16), k = wins.filter(x => x.desk === desk && x.state === 'normal').length % 7;
     const win = { id: ++uid, app: o.app, desk, state: 'normal', title: '', minW: o.minW || 320, minH: o.minH || 220, onclose: o.onclose, icon: o.icon };
@@ -646,7 +652,8 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
     win.setTitle(o.title || (info(o.app) || {}).name || '');
     if (o.max || (small() && !o.fixed)) setMax(win);
     focus(win);
-    play(win.el, [{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], 180);
+    const from = Date.now() - tapAt < 900 ? [tapX - (win.now.x + win.now.w / 2), tapY - (win.now.y + win.now.h / 2)] : [0, 0];
+    play(win.el, [{ opacity: 0, transform: `translate(${from[0] * .55}px,${from[1] * .55}px) scale(${from[0] || from[1] ? .45 : .92})` }, { opacity: 1, offset: .5 }, { opacity: 1, transform: 'none' }], 340, 'cubic-bezier(.16,1,.3,1)');
     return win;
   }
   function play(node, frames, ms, easing) {
@@ -980,10 +987,12 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
       clockBtn.replaceChildren(h('span', {}, h('b', { text: t }), h('b', { text: d.toLocaleDateString() })), glyph('bellz', 15), h('i'));
       clockBtn.title = d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
       const p = host.moon.phase(d.getTime());
-      moonBtn.replaceChildren(h('span.w-moon', { html: host.moon.svg(p) }), h('span', {}, h('b', { text: host.moon.name(p) }), h('small', { text: Math.round((1 - Math.cos(2 * Math.PI * p)) * 50) + '% lit tonight' })));
+      if (S.wx && S.place && apps.weather) { const c = S.wx.c; moonBtn.replaceChildren(W.skyArt(c.weather_code, 36, !c.is_day), h('span', {}, h('b', { text: Math.round(c.temperature_2m) + '° ' + S.place.name }), h('small', { text: W.skyName(c.weather_code) }))); }
+      else moonBtn.replaceChildren(h('span.w-moon', { html: host.moon.svg(p) }), h('span', {}, h('b', { text: host.moon.name(p) }), h('small', { text: Math.round((1 - Math.cos(2 * Math.PI * p)) * 50) + '% lit tonight' })));
       root.querySelectorAll('.w-bigtime').forEach(n => { n.textContent = bigTime(); });
     }
   }
+  W.tick = () => { if (clockBtn) { clockBtn.dataset.t = ''; tickClock(); } };
   const bigTime = () => new Intl.DateTimeFormat(undefined, Object.assign({ hour: 'numeric', minute: '2-digit' }, S.h24 === null ? {} : { hour12: !S.h24 })).formatToParts(new Date()).filter(p => p.type !== 'dayPeriod').map(p => p.value).join('').trim();
   const longDate = () => new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
@@ -1132,7 +1141,7 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
     }
     draw();
     const g = h('button', { 'aria-label': 'Mute', onclick: () => { set({ vol: S.vol ? 0 : 60 }); closePanels(); toggle('quick'); } }, glyph(volGlyph(), 18));
-    return h('div.w-panel.w-quick', { role: 'dialog', 'aria-label': 'Quick settings', tabindex: '-1', ondraw: draw }, box, range(glyph('sun', 18), S.bright, 'Brightness', v => set({ bright: Math.max(10, v) })), range(g, S.vol, 'Volume', v => { set({ vol: v }); g.replaceChildren(glyph(volGlyph(), 18)); }),
+    return h('div.w-panel.w-quick', { role: 'dialog', 'aria-label': 'Quick settings', tabindex: '-1', ondraw: draw }, W.nowPlaying && W.nowPlaying(), box, range(glyph('sun', 18), S.bright, 'Brightness', v => set({ bright: Math.max(10, v) })), range(g, S.vol, 'Volume', v => { set({ vol: v }); g.replaceChildren(glyph(volGlyph(), 18)); }),
       h('div.w-qfoot', {}, h('span', {}, battery ? [glyph(battery.charging ? 'bolt' : 'battery', 16), Math.round(battery.level * 100) + '%'] : PROXY[proxyState().state]), h('button.w-pow', { 'aria-label': 'All settings', title: 'All settings', onclick: () => launch('settings') }, glyph('gear', 17))));
   };
   function setTheme(t) { const pair = { bloom: 'night', night: 'bloom' }; set({ theme: t, wall: pair[S.wall] && (S.wall === 'night') !== (t === 'dark') ? pair[S.wall] : S.wall }); }
@@ -1173,7 +1182,7 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
     usage().then(u => disk.replaceChildren(h('b', { text: bytes(u.used) + ' used' }), h('div.w-meter', {}, h('i', { style: { width: Math.max(1, u.used / u.total * 100) + '%' } })), h('small', { text: bytes(u.total - u.used) + ' free in this browser' })));
     return h('div.w-panel.w-widgets', { role: 'dialog', 'aria-label': 'Widgets', tabindex: '-1' }, h('div.w-whead', {}, h('span.w-bigtime', { text: bigTime() }), h('span', { text: longDate() })),
       h('div.w-wgrid', {}, card('moon', 'Moon tonight', 'lunar', h('div.w-moonrow', {}, h('span.w-moon', { html: host.moon.svg(p) }), h('div', {}, h('b', { text: host.moon.name(p) }), h('small', { text: Math.round((1 - Math.cos(2 * Math.PI * p)) * 50) + '% lit. Full moon in ' + next + (next === 1 ? ' day.' : ' days.') })))),
-        card('clock', 'Calendar', 'cal', calendar()), card('shield', 'Proxy', 'net', h('b', { text: PROXY[s.state] }), h('small', { text: s.ms !== null && s.state === 'ready' ? s.ms + ' ms, ' + s.blocked + ' requests blocked' : 'Connects when you open a website' })),
+        card('sun', 'Weather', 'wx', S.wx && S.place ? h('button.w-wxmini', { onclick: () => launch('weather') }, W.skyArt(S.wx.c.weather_code, 54, !S.wx.c.is_day), h('span', {}, h('b', { text: Math.round(S.wx.c.temperature_2m) + '° in ' + S.place.name }), h('small', { text: W.skyName(S.wx.c.weather_code) }))) : h('button.w-btn', { text: 'Choose a place', onclick: () => launch('weather') })), card('clock', 'Calendar', 'cal', calendar()), card('shield', 'Proxy', 'net', h('b', { text: PROXY[s.state] }), h('small', { text: s.ms !== null && s.state === 'ready' ? s.ms + ' ms, ' + s.blocked + ' requests blocked' : 'Connects when you open a website' })),
         card('disk', 'Storage', 'disk', disk), card('pencil', 'Quick note', 'jot', h('textarea', { placeholder: 'Write something to remember', 'aria-label': 'Quick note', value: S.note, oninput: e => { S.note = e.target.value; save(); } })),
         card('star', 'Jump back in', 'jump', h('div.w-top', {}, ['cards', 'mines', 'paint', 'machines'].map(id => h('button', { onclick: () => launch(id) }, appIcon(id, 40), h('span', { text: info(id).name })))))));
   };
@@ -1413,11 +1422,45 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
     const b = h('div.w-boot', {}, ring(), h('p.w-word', { text: 'noctis' }));
     root.append(b);
     await wait(S.motion ? 1500 : 300);
-    if (S.lockOn) lock();
+    if (firstRun && !S.setup) setup(); else if (S.lockOn) lock();
     b.classList.add('gone');
     setTimeout(() => b.remove(), 400);
     if (!S.lockOn) chime('start');
   }
+  // ---------- First start ----------
+  function setup() {
+    let step = 0;
+    const box = h('div.w-setup', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Set up Noctis OS' }), inner = h('div'), moon = sky();
+    const name = h('input', { type: 'text', maxlength: '24', placeholder: 'Your name', 'aria-label': 'Your name', autocomplete: 'off', spellcheck: 'false', onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter') next(); } });
+    const steps = [
+      () => [h('h1', { text: 'Hello.' }), h('p', { text: 'This is Noctis OS, a whole desktop inside your browser. What should it call you?' }), name],
+      () => [h('h1', { text: 'Make it yours.' }), h('p', { text: 'Pick a sky. Windows and menus take their colors from it.' }), h('div.w-skies', {}, ['live-midnight', 'live-aurora', 'live-ember', 'scene-dusk', 'scene-pine', 'scene-silver'].map(id => { const w = WALLS.find(x => x.id === id); return h('button' + (S.wall === id ? '.on' : ''), { 'aria-label': w.name, title: w.name, onclick: () => { set({ wall: id }); draw(); } }, h('img', { src: w.small, alt: '' })); })),
+        h('div.w-row', {}, [['dark', 'Dark'], ['light', 'Light']].map(([k, n]) => h('button.w-chip' + (S.theme === k ? '.on' : ''), { text: n, onclick: () => { set({ theme: k }); draw(); } })))],
+      () => [h('h1', { text: 'All set' + (S.name !== 'User' ? ', ' + S.name : '') + '.' }), h('p', { text: 'The moon in the dock opens Start. Right-click almost anything for more. Your files and settings stay in this browser.' })]
+    ];
+    function draw() { fill(inner, steps[step](), h('div.w-row', {}, h('button.w-signin', { text: step === 2 ? 'Start using Noctis OS' : 'Next', onclick: next }), step === 0 && h('button.w-skip', { text: 'Skip setup', onclick: done }))); if (step === 0) setTimeout(() => name.focus()); }
+    function next() { if (step === 0) { const v = name.value.trim().replace(/[\\/:*?"<>|]/g, ''); if (v) set({ name: v }); } if (step === 2) return done(); step++; draw(); play(inner, [{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], 480); }
+    function done() { set({ setup: true }); box.classList.add('gone'); chime('start'); layer.inert = false; setTimeout(() => box.remove(), 500); }
+    layer.inert = true; box.append(moon || '', inner); draw(); root.append(box);
+  }
+
+  // ---------- Screen saver ----------
+  let saver = null;
+  function idleCheck() {
+    const after = S.idle === undefined ? 10 : S.idle, a = document.activeElement;
+    if (!after || !shown || saver || lockBox || document.hidden || document.fullscreenElement || Date.now() - lastInput < after * 60000) return;
+    if (a && a.tagName === 'IFRAME' || wins.some(w => visible(w) && w.el.querySelector('iframe')) || [...media].some(m => !m.paused)) return;
+    saverOn();
+  }
+  function saverOn() {
+    const at = Date.now(), off = e => { if (e.type === 'pointermove' && Date.now() - at < 800) return; ['pointermove', 'pointerdown', 'keydown'].forEach(k => removeEventListener(k, off, true)); e.preventDefault(); e.stopPropagation(); const s = saver; saver = null; lastInput = Date.now(); if (S.lockOn) lock(true); s.classList.add('gone'); setTimeout(() => s.remove(), 600); };
+    saver = h('div.w-saver', {}, h('div', {}, h('span', { html: host.moon.svg(host.moon.phase(Date.now())) }), h('div.w-bigtime', { text: bigTime() }))); root.append(saver);
+    ['pointermove', 'pointerdown', 'keydown'].forEach(k => addEventListener(k, off, true));
+  }
+
+  W.uptime = () => { const m = Math.floor((Date.now() - startedAt) / 60000); return m < 1 ? 'less than a minute' : m < 60 ? m + (m === 1 ? ' minute' : ' minutes') : Math.floor(m / 60) + ' h ' + m % 60 + ' min'; };
+  W.deviceName = () => { const u = navigator.userAgent, os = /Windows/.test(u) ? 'Windows' : /iPhone|iPad/.test(u) ? 'iOS' : /Mac/.test(u) ? 'a Mac' : /Android/.test(u) ? 'Android' : /CrOS/.test(u) ? 'a Chromebook' : /Linux/.test(u) ? 'Linux' : 'this device'; return (/Edg\//.test(u) ? 'Edge' : /Firefox/.test(u) ? 'Firefox' : /Chrome/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'a browser') + ' for ' + os; };
+  W.gpu = () => { try { const g = document.createElement('canvas').getContext('webgl'), x = g.getExtension('WEBGL_debug_renderer_info'), r = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); return (r.match(/ANGLE \([^,]+, ([^,]+?)(?: \(0x[^)]*\))?(?: Direct3D.*)?,/) || [0, r])[1]; } catch (e) { return 'Not reported by this browser'; } };
   function sleep() {
     const b = h('div.w-boot', { tabindex: '0', onclick: wake, onkeydown: wake });
     function wake(e) { e.stopPropagation(); lock(); b.remove(); }
@@ -1461,7 +1504,7 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
   // ---------- Start up ----------
   const warmth = h('div.w-warm'), dimmer = h('div.w-dim');
   function build() {
-    strip = h('div.w-strip');
+    strip = h('div.w-strip', { onpointermove: e => { if (e.pointerType !== 'mouse' || !S.motion) return; strip.classList.add('wave'); for (const b of strip.children) { const r = b.getBoundingClientRect(), k = Math.max(0, 1 - Math.abs(e.clientX - r.left - r.width / 2) / 110), q = k * k * (3 - 2 * k); b.firstChild.style.transform = q ? `translateY(${-9 * q}px) scale(${1 + .3 * q})` : ''; } }, onpointerleave: () => { strip.classList.remove('wave'); for (const b of strip.children) b.firstChild.style.transform = ''; } });
     tray = h('button.w-trayb', { 'data-p': 'quick', 'aria-label': 'Quick settings', 'aria-expanded': 'false', onclick: () => toggle('quick') });
     clockBtn = h('button.w-clock', { 'data-p': 'notes', 'aria-label': 'Clock and notifications', 'aria-expanded': 'false', onclick: () => toggle('notes') });
     moonBtn = h('button.w-weather', { 'data-p': 'widgets', 'aria-label': 'Widgets', 'aria-expanded': 'false', onclick: () => toggle('widgets') });
@@ -1487,7 +1530,7 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
     });
     fs.watch(() => deskView.draw());
     root.addEventListener('pointerdown', e => {
-      const t = e.target;
+      const t = e.target; tapX = e.clientX; tapY = e.clientY; tapAt = Date.now();
       if (!t.closest('.w-menu')) closeMenus();
       if (panel && !panel.contains(t) && !t.closest('.w-menu,.w-bar,.w-shade')) closePanels();
       if (!t.closest('.w-peek,.w-tb')) hidePeek();
@@ -1506,6 +1549,8 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
     }, 200);
     setInterval(() => { if (shown && !document.hidden) tickClock(); }, 1000);
     addEventListener('noctis-proxy', trayIcons);
+    ['pointermove', 'pointerdown', 'keydown', 'wheel'].forEach(k => root.addEventListener(k, () => { lastInput = Date.now(); }, { capture: true, passive: true }));
+    setInterval(idleCheck, 10000);
     addEventListener('resize', () => {
       if (!shown) return;
       const a = area();
@@ -1524,6 +1569,7 @@ Ctrl+Space opens Start. Ctrl+Alt+Down opens Task View.
     if (W.fresh) { W.fresh = false; boot(); }
     await ready;
     apply(); renderBar(); deskView.draw();
+    if (W.weather && S.place) { const go = () => { if (!document.hidden) W.weather().then(W.tick, () => {}); }; go(); clearInterval(W.wxTimer); W.wxTimer = setInterval(go, 9e5); }
   };
   W.hide = function () {
     closePanels(); if (lockBox) { lockBox.remove(); lockBox = null; layer.inert = false; }
